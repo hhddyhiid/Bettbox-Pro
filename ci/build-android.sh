@@ -52,6 +52,8 @@ EOF
 # --- Build -------------------------------------------------------------------
 rm -f ~/.pub-cache/credentials.json 2>/dev/null || true
 flutter pub get
+echo "==> dart analyze（僅顯示，不阻斷）"
+flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tail -60 || true
 dart run build_runner build --delete-conflicting-outputs
 dart setup.dart android --arch "${ARCH}" --env pre
 

@@ -726,7 +726,7 @@ class IpQualityChecker {
   }
 }
 
-final ipQualityChecker = IpQualityChecker();
+final ipQualityChecker = IpQualityChecker._();
 
 // ------------------------------------------------------------------ helpers
 

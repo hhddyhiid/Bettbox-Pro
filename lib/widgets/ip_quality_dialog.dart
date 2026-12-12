@@ -94,7 +94,11 @@ class _IpQualityDialog extends StatelessWidget {
     );
   }
 
-  Widget _card({required Widget child, EdgeInsets? padding}) => Container(
+  Widget _card(
+    BuildContext context, {
+    required Widget child,
+    EdgeInsets? padding,
+  }) => Container(
     width: double.infinity,
     padding: padding ?? const EdgeInsets.fromLTRB(12, 10, 12, 10),
     decoration: panelTileDecoration(context),
@@ -108,6 +112,7 @@ class _IpQualityDialog extends StatelessWidget {
     );
     final location = report.location;
     return _card(
+      context,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -326,6 +331,7 @@ class _IpQualityDialog extends StatelessWidget {
       color: context.colorScheme.onSurfaceVariant,
     );
     return _card(
+      context,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -398,6 +404,7 @@ class _IpQualityDialog extends StatelessWidget {
       color: context.colorScheme.onSurfaceVariant,
     );
     return _card(
+      context,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
