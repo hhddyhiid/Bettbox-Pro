@@ -135,20 +135,28 @@ class IpQualitySource {
     this.fields = const {},
   });
 
-  factory IpQualitySource.fromJson(Map<String, Object?> json) =>
-      IpQualitySource(
-        id: json['id']?.toString() ?? '',
-        label: json['label']?.toString() ?? '',
-        homeUrl: json['home']?.toString() ?? '',
-        ok: json['ok'] == true,
-        error: json['e']?.toString() ?? '',
-        latencyMs: (json['ms'] as num?)?.toInt() ?? 0,
-        fields: {
-          for (final entry in (json['f'] as Map?)?.entries ?? const [])
-            if (entry.key != null && entry.value != null)
-              entry.key.toString(): entry.value.toString(),
-        },
-      );
+  factory IpQualitySource.fromJson(Map<String, Object?> json) {
+    final fields = <String, String>{};
+    final raw = json['f'];
+    if (raw is Map) {
+      for (final entry in raw.entries) {
+        final key = entry.key;
+        final value = entry.value;
+        if (key != null && value != null) {
+          fields[key.toString()] = value.toString();
+        }
+      }
+    }
+    return IpQualitySource(
+      id: json['id']?.toString() ?? '',
+      label: json['label']?.toString() ?? '',
+      homeUrl: json['home']?.toString() ?? '',
+      ok: json['ok'] == true,
+      error: json['e']?.toString() ?? '',
+      latencyMs: (json['ms'] as num?)?.toInt() ?? 0,
+      fields: fields,
+    );
+  }
 
   Map<String, Object?> toJson() => {
     'id': id,

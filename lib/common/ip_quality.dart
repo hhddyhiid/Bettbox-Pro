@@ -409,7 +409,6 @@ class IpQualityChecker {
     final ipnetNetwork = _map(ipnet?['network']);
     final ipnetFlags = _map(ipnet?['flags']);
     final ipnetRegistry = _map(ipnet?['registry']);
-    final ipnetOperator = _map(ipnetRegistry['operator']);
     final ipnetBlacklist = _map(ipnet?['blacklist']);
 
     final ip = _firstOr(

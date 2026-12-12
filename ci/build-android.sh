@@ -30,22 +30,38 @@ flutter --version
 # --- Gradle / Maven -----------------------------------------------------------------
 mkdir -p ~/.gradle/init.d
 cat > ~/.gradle/init.d/maven-mirror.gradle <<'EOF'
-def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+// GitHub runner 的共用 IP 常被 Maven Central 429，改用 Google / Aliyun 鏡像。
+def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def aliyunCentral = 'https://maven.aliyun.com/repository/central'
+def aliyunPlugin = 'https://maven.aliyun.com/repository/gradle-plugin'
+
 def redirect = { RepositoryHandler repositories ->
     repositories.withType(MavenArtifactRepository).configureEach { repo ->
         def host = repo.url?.host
         if (host == 'repo.maven.apache.org' || host == 'repo1.maven.org') {
-            repo.url = mirror
+            repo.url = centralMirror
+        } else if (host == 'plugins.gradle.org') {
+            repo.url = aliyunPlugin
         }
     }
 }
+
+def addFallbacks = { RepositoryHandler repositories ->
+    repositories.maven { name = 'aliyunCentralFallback'; url = aliyunCentral }
+    repositories.maven { name = 'googleCentralFallback'; url = centralMirror }
+}
+
 beforeSettings { settings ->
     redirect(settings.pluginManagement.repositories)
     redirect(settings.dependencyResolutionManagement.repositories)
+    addFallbacks(settings.pluginManagement.repositories)
+    addFallbacks(settings.dependencyResolutionManagement.repositories)
 }
 beforeProject { project ->
     redirect(project.buildscript.repositories)
     redirect(project.repositories)
+    addFallbacks(project.buildscript.repositories)
+    addFallbacks(project.repositories)
 }
 EOF
 
@@ -55,7 +71,17 @@ flutter pub get
 echo "==> dart analyze（僅顯示，不阻斷）"
 flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tail -60 || true
 dart run build_runner build --delete-conflicting-outputs
-dart setup.dart android --arch "${ARCH}" --env pre
+for attempt in 1 2 3; do
+  echo "==> build attempt ${attempt}"
+  if dart setup.dart android --arch "${ARCH}" --env pre; then
+    break
+  fi
+  if [ "${attempt}" = "3" ]; then
+    echo "!! build failed after ${attempt} attempts" >&2
+    exit 1
+  fi
+  sleep 15
+done
 
 echo "==> dist:"
 ls -lh dist || true
