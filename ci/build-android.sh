@@ -3,7 +3,8 @@
 # 由 .github/workflows/android-pro.yaml 呼叫（runner: ubuntu-24.04）。
 set -euo pipefail
 
-ARCH="${1:-${INPUT_ARCH:-arm64}}"
+ARCH="${1:-${INPUT_ARCH:-}}"
+ARCH="${ARCH:-arm64}"
 echo "==> ABI: ${ARCH}"
 
 export GRADLE_OPTS="-Dorg.gradle.vfs.watch=false"
