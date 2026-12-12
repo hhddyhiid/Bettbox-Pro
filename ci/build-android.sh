@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Bettbox Pro：Android arm64-v8a APK 建置腳本
+# 由 .github/workflows/android-pro.yaml 呼叫（runner: ubuntu-24.04）。
+set -euo pipefail
+
+ARCH="${1:-${INPUT_ARCH:-arm64}}"
+echo "==> ABI: ${ARCH}"
+
+export GRADLE_OPTS="-Dorg.gradle.vfs.watch=false"
+export SENTRY_BACKEND=none
+export SENTRY_DSN=""
+
+# --- Android NDK -------------------------------------------------------------
+NDK_VERSION="28.2.13676358"
+SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+if [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
+  yes | "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" >/dev/null 2>&1 || true
+  echo "ANDROID_NDK=${SDK_ROOT}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV:-/dev/null}"
+fi
+export ANDROID_NDK="${SDK_ROOT}/ndk/${NDK_VERSION}"
+
+# --- Flutter -----------------------------------------------------------------
+if ! command -v flutter >/dev/null 2>&1; then
+  echo "!! flutter 不在 PATH，請確認 workflow 有先裝 Flutter" >&2
+  exit 1
+fi
+flutter --version
+
+# --- Gradle / Maven -----------------------------------------------------------------
+mkdir -p ~/.gradle/init.d
+cat > ~/.gradle/init.d/maven-mirror.gradle <<'EOF'
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def redirect = { RepositoryHandler repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { repo ->
+        def host = repo.url?.host
+        if (host == 'repo.maven.apache.org' || host == 'repo1.maven.org') {
+            repo.url = mirror
+        }
+    }
+}
+beforeSettings { settings ->
+    redirect(settings.pluginManagement.repositories)
+    redirect(settings.dependencyResolutionManagement.repositories)
+}
+beforeProject { project ->
+    redirect(project.buildscript.repositories)
+    redirect(project.repositories)
+}
+EOF
+
+# --- Build -------------------------------------------------------------------
+rm -f ~/.pub-cache/credentials.json 2>/dev/null || true
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+dart setup.dart android --arch "${ARCH}" --env pre
+
+echo "==> dist:"
+ls -lh dist || true
