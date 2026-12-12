@@ -29,41 +29,41 @@ flutter --version
 
 # --- Gradle / Maven -----------------------------------------------------------------
 mkdir -p ~/.gradle/init.d
-cat > ~/.gradle/init.d/maven-mirror.gradle <<'EOF'
-// GitHub runner 的共用 IP 常被 Maven Central 429，改用 Google / Aliyun 鏡像。
+cat > ~/.gradle/init.d/maven-mirror.gradle <<'GRADLE_EOF'
+// GitHub runner 的共用 IP 常被 Maven Central 429。
+// 做法：把鏡像插到 repository 容器最前面，不改寫原始 repo、不動 Plugin Portal。
 def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
 def aliyunCentral = 'https://maven.aliyun.com/repository/central'
 def aliyunPlugin = 'https://maven.aliyun.com/repository/gradle-plugin'
 
-def redirect = { RepositoryHandler repositories ->
-    repositories.withType(MavenArtifactRepository).configureEach { repo ->
-        def host = repo.url?.host
-        if (host == 'repo.maven.apache.org' || host == 'repo1.maven.org') {
-            repo.url = centralMirror
-        } else if (host == 'plugins.gradle.org') {
-            repo.url = aliyunPlugin
+def addFirstRepo = { RepositoryHandler repos, String name, String url ->
+    try {
+        if (repos.findByName(name) != null) return
+        def repo = repos.maven { r ->
+            r.name = name
+            r.url = url
         }
+        repos.remove(repo)
+        repos.addFirst(repo)
+    } catch (Throwable ignored) {
+        try {
+            if (repos.findByName(name) == null) {
+                repos.maven { r ->
+                    r.name = name
+                    r.url = url
+                }
+            }
+        } catch (Throwable ignored2) {}
     }
 }
 
-def addFallbacks = { RepositoryHandler repositories ->
-    repositories.maven { name = 'aliyunCentralFallback'; url = aliyunCentral }
-    repositories.maven { name = 'googleCentralFallback'; url = centralMirror }
-}
-
 beforeSettings { settings ->
-    redirect(settings.pluginManagement.repositories)
-    redirect(settings.dependencyResolutionManagement.repositories)
-    addFallbacks(settings.pluginManagement.repositories)
-    addFallbacks(settings.dependencyResolutionManagement.repositories)
+    addFirstRepo(settings.pluginManagement.repositories, 'centralMirror', centralMirror)
+    addFirstRepo(settings.pluginManagement.repositories, 'portalMirror', aliyunPlugin)
+    addFirstRepo(settings.dependencyResolutionManagement.repositories, 'centralMirror', centralMirror)
+    addFirstRepo(settings.dependencyResolutionManagement.repositories, 'aliyunCentral', aliyunCentral)
 }
-beforeProject { project ->
-    // 專案層只改寫既有 repo 的位址；不再加新 repo，避免觸發
-    // 'prefer settings repositories' 模式衝突。
-    redirect(project.buildscript.repositories)
-    redirect(project.repositories)
-}
-EOF
+GRADLE_EOF
 
 # --- Build -------------------------------------------------------------------
 rm -f ~/.pub-cache/credentials.json 2>/dev/null || true
