@@ -121,10 +121,14 @@ import glob, hashlib, zipfile
 for path in glob.glob('dist/*.apk'):
     z = zipfile.ZipFile(path)
     names = z.namelist()
-    sigs = [n for n in names if n.startswith('META-INF/') and (n.endswith('.RSA') or n.endswith('.SF') or n.endswith('.DSA'))]
+    raw = open(path, 'rb').read()
+    # v1 簽章在 META-INF，v2/v3 在 zip 的 APK Signing Block（不在檔案清單裡）
+    v1 = [n for n in names if n.startswith('META-INF/') and (n.endswith('.RSA') or n.endswith('.SF') or n.endswith('.DSA'))]
+    v2 = b'APK Sig Block 42' in raw[-1024 * 1024:]
+    sigs = v1 or (['v2/v3'] if v2 else [])
     abis = sorted({n.split('/')[1] for n in names if n.startswith('lib/')})
-    digest = hashlib.sha256(open(path, 'rb').read()).hexdigest()
-    print(f"{path}: entries={len(names)} abis={abis} signature={'yes' if sigs else 'NO'} sha256={digest}")
+    digest = hashlib.sha256(raw).hexdigest()
+    print(f"{path}: entries={len(names)} abis={abis} signature={sigs if sigs else 'NO'} sha256={digest}")
     if not sigs:
         print("!! APK 沒有簽章，Android 會拒絕安裝", flush=True)
 PY
