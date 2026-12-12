@@ -82,6 +82,18 @@ beforeProject { project ->
 }
 GRADLE_EOF
 
+# --- Signing -----------------------------------------------------------------
+# repo 沒有放簽章金鑰，release 會 fallback 到 debug signingConfig（android/app/build.gradle.kts）。
+# AGP 只在 debug build 自動產生 debug keystore，release 走 debug signing 時要自己先建。
+if [ ! -f "${HOME}/.android/debug.keystore" ]; then
+  mkdir -p "${HOME}/.android"
+  keytool -genkeypair -v \
+    -keystore "${HOME}/.android/debug.keystore" \
+    -storepass android -keypass android \
+    -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+    -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 || echo "!! debug keystore 建立失敗"
+fi
+
 # --- Build -------------------------------------------------------------------
 rm -f ~/.pub-cache/credentials.json 2>/dev/null || true
 flutter pub get
@@ -102,3 +114,17 @@ done
 
 echo "==> dist:"
 ls -lh dist || true
+
+echo "==> APK 檢查（簽章 / ABI / sha256）"
+python3 - <<'PY'
+import glob, hashlib, zipfile
+for path in glob.glob('dist/*.apk'):
+    z = zipfile.ZipFile(path)
+    names = z.namelist()
+    sigs = [n for n in names if n.startswith('META-INF/') and (n.endswith('.RSA') or n.endswith('.SF') or n.endswith('.DSA'))]
+    abis = sorted({n.split('/')[1] for n in names if n.startswith('lib/')})
+    digest = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+    print(f"{path}: entries={len(names)} abis={abis} signature={'yes' if sigs else 'NO'} sha256={digest}")
+    if not sigs:
+        print("!! APK 沒有簽章，Android 會拒絕安裝", flush=True)
+PY
