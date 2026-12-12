@@ -1,0 +1,45 @@
+name: build-pro2
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: ABI
+        default: arm64
+  push:
+    tags:
+      - pro-*
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 1.25.x
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          flutter-version-file: .fvmrc
+      - run: bash ci/build-android.sh "${{ inputs.arch }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Bettbox-Pro-apk
+          path: dist/*.apk
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*.apk
+          prerelease: true
+          name: Bettbox Pro ${{ github.ref_name }}
+          body: Bettbox Pro 魔改版：連線／切節點即測出口 IP 體質（綜合評分、IP 類型、原生或廣播、地區），節點清單可依 IP 類型與地區篩選。
