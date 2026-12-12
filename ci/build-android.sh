@@ -58,10 +58,10 @@ beforeSettings { settings ->
     addFallbacks(settings.dependencyResolutionManagement.repositories)
 }
 beforeProject { project ->
+    // 專案層只改寫既有 repo 的位址；不再加新 repo，避免觸發
+    // 'prefer settings repositories' 模式衝突。
     redirect(project.buildscript.repositories)
     redirect(project.repositories)
-    addFallbacks(project.buildscript.repositories)
-    addFallbacks(project.repositories)
 }
 EOF
 
