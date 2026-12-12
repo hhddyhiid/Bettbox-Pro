@@ -63,6 +63,23 @@ beforeSettings { settings ->
     addFirstRepo(settings.dependencyResolutionManagement.repositories, 'centralMirror', centralMirror)
     addFirstRepo(settings.dependencyResolutionManagement.repositories, 'aliyunCentral', aliyunCentral)
 }
+
+// 外掛子專案（file_picker 等）有自己的 buildscript 依賴，也要走鏡像。
+// buildscript 可以新增 repo；project.repositories 只改寫位址，
+// 以免踩到 'prefer settings repositories' 模式。
+beforeProject { project ->
+    addFirstRepo(project.buildscript.repositories, 'centralMirror', centralMirror)
+    def rewrite = { RepositoryHandler repos ->
+        repos.withType(MavenArtifactRepository).configureEach { repo ->
+            def host = repo.url?.host
+            if (host == 'repo.maven.apache.org' || host == 'repo1.maven.org') {
+                repo.url = centralMirror
+            }
+        }
+    }
+    rewrite(project.buildscript.repositories)
+    rewrite(project.repositories)
+}
 GRADLE_EOF
 
 # --- Build -------------------------------------------------------------------
